@@ -15,6 +15,12 @@ except ImportError as e:
     print(f"Warning: Image libraries not installed: {e}")
     HAS_IMAGE_SUPPORT = False
 
+try:
+    import imagehash
+    HAS_IMAGEHASH = True
+except ImportError:
+    HAS_IMAGEHASH = False
+
 SUPPORTED_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.heic', '.heif'}
 
 @dataclass
@@ -182,14 +188,55 @@ def main():
     sp = p.add_subparsers(dest='command')
     o = sp.add_parser('organize'); o.add_argument('--source',required=True); o.add_argument('--dest',required=True)
     o.add_argument('--move',action='store_true'); o.add_argument('--dry-run',action='store_true'); o.add_argument('--save-db')
+    o.add_argument('--postgres-db', help='PostgreSQL connection string for storing metadata')
     i = sp.add_parser('index'); i.add_argument('--dir',required=True); i.add_argument('--output',required=True)
     s = sp.add_parser('search'); s.add_argument('--db',required=True); s.add_argument('--query',required=True); s.add_argument('--limit',type=int,default=20)
-    st = sp.add_parser('stats'); st.add_argument('--db',required=True)
+    s.add_argument('--postgres-db', help='PostgreSQL connection string')
+    st = sp.add_parser('stats'); st.add_argument('--db',required=True); st.add_argument('--postgres-db')
     args = p.parse_args()
     if args.command == 'organize':
         org = organize_by_date(Path(args.source), Path(args.dest), args.move, args.dry_run)
         if args.save_db and not args.dry_run:
             db = ImageDatabase(Path(args.save_db)); cnt = db.add_images(org); print(f"Added {cnt} images"); db.close()
+        # Also save to PostgreSQL if provided
+        if args.postgres_db and not args.dry_run:
+            try:
+                from image_database import ImageDatabase as PostgresDB, ImageMetadata
+                pgdb = PostgresDB(args.postgres_db)
+                metadata_list = []
+                for img in org:
+                    # Convert OrganizedImageInfo to ImageMetadata
+                    date_created = datetime.fromisoformat(img.parsed_date) if img.parsed_date else None
+                    date_modified = datetime.fromtimestamp(os.path.getmtime(img.file_path))
+                    # Calculate perceptual hash
+                    phash = ""
+                    if HAS_IMAGEHASH:
+                        try:
+                            with Image.open(img.file_path) as im:
+                                phash = str(imagehash.phash(im))
+                        except: pass
+                    meta = ImageMetadata(
+                        file_path=img.file_path,
+                        file_name=os.path.basename(img.file_path),
+                        file_size=img.file_size,
+                        sha256=img.checksum_sha256,
+                        perceptual_hash=phash,
+                        width=img.dimensions[0] if img.dimensions else 0,
+                        height=img.dimensions[1] if img.dimensions else 0,
+                        format=img.format or 'UNKNOWN',
+                        date_created=date_created,
+                        date_modified=date_modified,
+                        gps_latitude=img.gps_latitude,
+                        gps_longitude=img.gps_longitude,
+                        caption=None,
+                        tags=[]
+                    )
+                    metadata_list.append(meta)
+                count = pgdb.batch_insert_images(metadata_list)
+                print(f"Added {count} images to PostgreSQL database")
+                pgdb.close()
+            except Exception as e:
+                print(f"Warning: Could not save to PostgreSQL: {e}")
     elif args.command == 'index':
         dp, dbp = Path(args.dir), Path(args.output)
         if not dp.exists(): print(f"Error: {dp} does not exist"); sys.exit(1)
