@@ -1,0 +1,13 @@
+# Image processing and metadata
+Pillow>=10.0.0
+piexif>=1.1.0
+pillow-heif>=0.13.0
+
+# For checksums and file operations
+hashlib (built-in)
+
+# For date parsing and organization
+python-dateutil>=2.8.0
+
+# For searching and database
+sqlite3 (built-in)
