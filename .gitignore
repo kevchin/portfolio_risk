@@ -1,39 +1,50 @@
 ```
-# Jupyter Notebook checkpoints
-.ipynb_checkpoints/
-
-# Python cache
+# Dependencies
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
-
-# Environment files
+*.egg-info/
+.eggs/
+venv/
+.venv/
 .env
 .env.local
 *.env.*
 
-# IDE specific
+# Build and distribution artifacts
+dist/
+build/
+*.egg
+*.whl
+*.so
+*.dylib
+*.dll
+
+# IDE and editor files
 .vscode/
 .idea/
 *.swp
 *.swo
+*.tmp
 
 # Logs
 *.log
 
-# Temporary files
-*.tmp
-*.temp
+# Coverage reports
+.coverage
+coverage/
+htmlcov/
 
-# Dependencies (if any)
-venv/
-.venv/
-.env/
-node_modules/
+# Python cache
+*.pyc
+__pycache__/
+.Python
+*.py.class
 
-# Build artifacts (if any)
-dist/
-build/
-target/
+# Distribution / packaging
+.Python
+*.so
+.libs/
+.pyx
 ```
